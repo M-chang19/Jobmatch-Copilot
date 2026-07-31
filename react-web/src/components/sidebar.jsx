@@ -1,12 +1,13 @@
 import React, { useContext } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Plane, Home as HomeIcon, Briefcase, LayoutGrid, Bell, User, LogOut } from 'lucide-react';
+import { Plane, Home as HomeIcon, Briefcase, LayoutGrid, Bell, User, LogOut, Wrench } from 'lucide-react';
 import { AuthContext } from '../AuthContext.jsx';
 
 const NAV_ITEMS = [
     { to: '/', label: 'Home', icon: HomeIcon, match: (p) => p === '/' },
     { to: '/jobs', label: 'Jobs', icon: Briefcase, match: (p) => p.startsWith('/jobs') },
     { to: '/categories', label: 'Categories', icon: LayoutGrid, match: (p) => p.startsWith('/categories') },
+    { to: '/tools/resume-builder', label: 'Tools', icon: Wrench, match: (p) => p.startsWith('/tools') },
     { to: '/notifications', label: 'Notifications', icon: Bell, match: (p) => p.startsWith('/notifications') },
     { to: '/dashboard', label: 'Dashboard', icon: User, match: (p) => p.startsWith('/dashboard') },
 ];
@@ -22,7 +23,7 @@ export default function Sidebar() {
     // `AuthContext` (e.g. it uses a default export instead).
     const authValue = (AuthContext ? useContext(AuthContext) : null) || {};
     const user = authValue.user || null;
-    const logout = typeof authValue.logout === 'function' ? authValue.logout : () => {};
+    const logout = typeof authValue.logout === 'function' ? authValue.logout : () => { };
     const { pathname } = useLocation();
     const navigate = useNavigate();
     const handleLogout = () => { logout(); navigate('/'); };
@@ -31,6 +32,8 @@ export default function Sidebar() {
     return (
         <aside className="sb-root">
             <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
         .sb-root {
           width: 224px; min-width: 224px; height: 100vh; position: sticky; top: 0; z-index: 40;
           background: #0B0B0C; border-right: 1px solid rgba(255,255,255,0.08);

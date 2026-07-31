@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useContext, useRef, useCallback } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
     Sparkles, FileText, Zap, ArrowRight, Mail, Send, X, Briefcase,
     MapPin, DollarSign, CheckCircle2, LogOut, Plane, Search,
-    ShieldCheck, Flag, Star
+    ShieldCheck, Flag, Star, Plus, Trash2, Download, Copy, TrendingUp,
+    User, GraduationCap, Award
 } from 'lucide-react';
 
 import { Routes, Route, useNavigate, useParams, Link } from 'react-router-dom';
@@ -18,9 +20,35 @@ import { addApplication, hasApplied } from './applicationsStore.js';
 import { addRecentlyViewed } from './recentlyViewedStore.js';
 import { saveJobAlert } from './jobAlertsStore.js';
 import { getCompanyVerification, getCompanyReviews, submitCompanyReview, reportListing } from './trustSafetyApi.js';
+import { getResume, saveResume, newId } from './resumeStore.js';
 
 // TODO: this mock `api` still stands in for real job fetching until your
 // backend/database is wired up — swap for your real `./api.js` import then.
+// ── Shared Framer Motion animation variants ──────────────────────────────────
+const pageVariants = {
+    initial: { opacity: 0, y: 16 },
+    animate: { opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.16, 1, 0.3, 1] } },
+    exit: { opacity: 0, y: -8, transition: { duration: 0.2, ease: 'easeIn' } },
+};
+
+const cardVariants = {
+    initial: { opacity: 0, y: 14, scale: 0.98 },
+    animate: (i) => ({
+        opacity: 1, y: 0, scale: 1,
+        transition: { duration: 0.32, delay: i * 0.06, ease: [0.16, 1, 0.3, 1] },
+    }),
+};
+
+const fadeUp = {
+    initial: { opacity: 0, y: 10 },
+    animate: { opacity: 1, y: 0, transition: { duration: 0.3, ease: 'easeOut' } },
+};
+
+const stagger = {
+    animate: { transition: { staggerChildren: 0.07 } },
+};
+// ─────────────────────────────────────────────────────────────────────────────
+
 const MOCK_JOBS = [
     {
         id: 1, title: 'Senior Product Designer', company: 'Northstar Labs', location: 'Remote', verified: true,
@@ -330,6 +358,58 @@ function CompanyReviews({ companyName }) {
     );
 }
 
+/* ============================================================================
+   SALARY INSIGHTS — static benchmark data by level, shown on job detail page.
+   Swap SALARY_BENCHMARKS for a real /api/salary-insights lookup once you
+   have real market data to serve.
+============================================================================ */
+const SALARY_BENCHMARKS = {
+    'Entry-level': { low: 55000, high: 75000 },
+    'Mid-level': { low: 80000, high: 115000 },
+    'Senior': { low: 120000, high: 165000 },
+    'Lead': { low: 150000, high: 200000 },
+};
+
+// Quick-start openers for the Resume Builder's summary section — clicking
+// one appends it to whatever the person has already written.
+const SUMMARY_STARTERS = [
+    'Results-driven professional with',
+    'Passionate about solving',
+    'A dedicated [role] skilled in',
+    'Proven track record of',
+];
+
+function formatUSD(n) {
+    return '$' + Math.round(n / 1000) + 'k';
+}
+
+function SalaryInsights({ level }) {
+    const benchmark = SALARY_BENCHMARKS[level];
+    if (!benchmark) return null;
+    const mid = (benchmark.low + benchmark.high) / 2;
+    const range = benchmark.high - benchmark.low;
+
+    return (
+        <div className="card" style={{ marginTop: 16 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                <TrendingUp size={15} color="#145C4C" />
+                <h3 className="font-display" style={{ fontSize: 14, margin: 0 }}>Salary insights</h3>
+            </div>
+            <p style={{ fontSize: 11, color: 'var(--muted)', margin: '0 0 10px' }}>
+                Typical range for {level} roles (US, self-reported estimates)
+            </p>
+            <div style={{ position: 'relative', height: 6, borderRadius: 999, background: 'var(--border-soft)', marginBottom: 8 }}>
+                <div style={{ position: 'absolute', inset: 0, borderRadius: 999, background: 'linear-gradient(90deg, var(--green-soft), var(--green))' }} />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--muted)', fontFamily: "'IBM Plex Mono', monospace" }}>
+                <span>{formatUSD(benchmark.low)}</span>
+                <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{formatUSD(mid)} avg</span>
+                <span>{formatUSD(benchmark.high)}</span>
+            </div>
+        </div>
+    );
+}
+
 function Toast({ toast }) {
     if (!toast) return null;
     return (
@@ -344,8 +424,8 @@ function MockFeatureModal({ feature, onClose }) {
     if (!feature) return null;
     const Icon = feature.icon;
     return (
-        <div className="modal-overlay" onClick={onClose}>
-            <div className="modal-box modal-box-lg" onClick={(e) => e.stopPropagation()}>
+        <motion.div className="modal-overlay" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <motion.div className="modal-box modal-box-lg" onClick={(e) => e.stopPropagation()} initial={{ opacity: 0, y: 24, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.3, ease: [0.16, 1, 0.3, 1] } }} exit={{ opacity: 0, y: 12, scale: 0.97, transition: { duration: 0.18 } }}>
                 <div className="modal-header-row">
                     <div className="feature-modal-head">
                         <span className="feature-icon-badge"><Icon size={18} color="#145C4C" /></span>
@@ -370,16 +450,16 @@ function MockFeatureModal({ feature, onClose }) {
                     <p className="body-text" style={{ margin: 0 }}>{feature.howItWorks}</p>
                 </div>
                 <p className="best-for"><strong>Best for:</strong> {feature.bestFor}</p>
-            </div>
-        </div>
+            </motion.div>
+        </motion.div>
     );
 }
 
 function MockJobModal({ job, onClose, onApply }) {
     if (!job) return null;
     return (
-        <div className="modal-overlay" onClick={onClose}>
-            <div className="modal-box modal-box-lg" onClick={(e) => e.stopPropagation()}>
+        <motion.div className="modal-overlay" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <motion.div className="modal-box modal-box-lg" onClick={(e) => e.stopPropagation()} initial={{ opacity: 0, y: 24, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.3, ease: [0.16, 1, 0.3, 1] } }} exit={{ opacity: 0, y: 12, scale: 0.97, transition: { duration: 0.18 } }}>
                 <div className="modal-header-row">
                     <div className="feature-modal-head">
                         <MatchDial score={job.match} size={52} />
@@ -405,8 +485,8 @@ function MockJobModal({ job, onClose, onApply }) {
                         <button onClick={onApply} className="btn-save focus-ring">Apply now</button>
                     </div>
                 </div>
-            </div>
-        </div>
+            </motion.div>
+        </motion.div>
     );
 }
 
@@ -625,7 +705,7 @@ function HomePage() {
 
                 {/* ---------- HERO ---------- */}
                 <section className="hero">
-                    <div className="rise">
+                    <motion.div variants={fadeUp} initial="initial" animate="animate">
                         <p className="eyebrow font-mono">AI-Powered Job Matching</p>
                         <h1 className="font-display">Find the right role, faster.</h1>
                         <p className="hero-sub">JobMatch Copilot analyzes your skills and experience to surface roles worth your time — then helps you apply with confidence.</p>
@@ -633,10 +713,10 @@ function HomePage() {
                             <Link to="/jobs" className="btn-primary focus-ring">Explore roles <ArrowRight size={15} /></Link>
                             <a href="#how-it-works" className="btn-outline focus-ring">How it works</a>
                         </div>
-                    </div>
+                    </motion.div>
 
                     {/* ---------- signature: boarding-pass dashboard preview ---------- */}
-                    <div className="rise" style={{ animationDelay: '120ms' }}>
+                    <motion.div variants={fadeUp} initial="initial" animate="animate" transition={{ delay: 0.15 }}>
                         <Link to="/dashboard" className="pass" style={{ display: 'flex' }}>
                             <div className="pass-main">
                                 <div className="pass-header-row">
@@ -664,7 +744,7 @@ function HomePage() {
                                 <p className="pass-stub-label font-mono">Interview<br />readiness</p>
                             </div>
                         </Link>
-                    </div>
+                    </motion.div>
                 </section>
 
                 <main>
@@ -674,20 +754,20 @@ function HomePage() {
                             <p className="eyebrow font-mono" style={{ color: 'var(--bg-muted)' }}>Capabilities</p>
                             <h2 className="font-display" style={{ color: 'var(--bg-ink)' }}>Why this app is ready for growth</h2>
                         </div>
-                        <div className="grid-3">
-                            {features.map((feature) => {
+                        <motion.div className="grid-3" variants={stagger} initial="initial" animate="animate">
+                            {features.map((feature, i) => {
                                 const Icon = feature.icon;
                                 return (
-                                    <button key={feature.title} onClick={() => setSelectedFeature(feature)} className="feature-card focus-ring">
+                                    <motion.button key={feature.title} custom={i} variants={cardVariants} onClick={() => setSelectedFeature(feature)} className="feature-card focus-ring">
                                         <span className="feature-icon-badge"><Icon size={18} color="#145C4C" /></span>
                                         <p className="eyebrow font-mono" style={{ color: 'var(--muted)', marginBottom: 4 }}>{feature.category}</p>
                                         <h3 className="font-display">{feature.title}</h3>
                                         <p className="body-text">{feature.description}</p>
                                         <span className="learn-more">Learn more <ArrowRight size={12} /></span>
-                                    </button>
+                                    </motion.button>
                                 );
                             })}
-                        </div>
+                        </motion.div>
                     </section>
 
                     {/* ---------- HOW IT WORKS ---------- */}
@@ -724,9 +804,9 @@ function HomePage() {
                                 {[0, 1, 2].map((i) => <div key={i} className="job-skel" />)}
                             </div>
                         ) : (
-                            <div className="grid-3">
-                                {jobs.slice(0, 3).map((job) => (
-                                    <button key={job.id} onClick={() => setSelectedJob(job)} className="job-card focus-ring">
+                            <motion.div className="grid-3" variants={stagger} initial="initial" animate="animate">
+                                {jobs.slice(0, 3).map((job, i) => (
+                                    <motion.button key={job.id} custom={i} variants={cardVariants} onClick={() => setSelectedJob(job)} className="job-card focus-ring">
                                         <div className="job-card-top">
                                             <div style={{ minWidth: 0 }}>
                                                 <h3 className="font-display">{job.title}</h3>
@@ -742,9 +822,9 @@ function HomePage() {
                                             <span className="job-meta-loc"><Briefcase size={11} />{job.level}</span>
                                             <span className="job-meta-loc"><DollarSign size={11} />{job.salary}</span>
                                         </div>
-                                    </button>
+                                    </motion.button>
                                 ))}
-                            </div>
+                            </motion.div>
                         )}
                     </section>
 
@@ -867,9 +947,9 @@ function JobsPage() {
             ) : filteredJobs.length === 0 ? (
                 <div className="jobs-empty">No roles match your search. Try a different keyword or level.</div>
             ) : (
-                <div className="grid-3">
-                    {filteredJobs.map((job) => (
-                        <button key={job.id} onClick={() => setSelectedJob(job)} className="job-card focus-ring">
+                <motion.div className="grid-3" variants={stagger} initial="initial" animate="animate">
+                    {filteredJobs.map((job, i) => (
+                        <motion.button key={job.id} custom={i} variants={cardVariants} onClick={() => setSelectedJob(job)} className="job-card focus-ring">
                             <div className="job-card-top">
                                 <div style={{ minWidth: 0 }}>
                                     <h3 className="font-display">{job.title}</h3>
@@ -885,9 +965,9 @@ function JobsPage() {
                                 <span className="job-meta-loc"><Briefcase size={11} />{job.level}</span>
                                 <span className="job-meta-loc"><DollarSign size={11} />{job.salary}</span>
                             </div>
-                        </button>
+                        </motion.button>
                     ))}
-                </div>
+                </motion.div>
             )}
 
             <MockJobModal job={selectedJob} onClose={() => setSelectedJob(null)} onApply={handleApplyJob} />
@@ -1027,24 +1107,34 @@ function JobDetailPage() {
                     <CompanyReviews companyName={job.company} />
                 </div>
 
-                <div className="card" style={{ position: 'sticky', top: 24 }}>
-                    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
-                        <MatchDial score={job.match} size={72} />
+                <div>
+                    <div className="card" style={{ position: 'sticky', top: 24 }}>
+                        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
+                            <MatchDial score={job.match} size={72} />
+                        </div>
+                        <p style={{ textAlign: 'center', fontSize: 12, color: 'var(--muted)', marginBottom: 20 }}>Match score</p>
+                        <button
+                            onClick={handleApply}
+                            disabled={applied}
+                            className={applied ? 'btn-outline-full focus-ring' : 'btn-save focus-ring'}
+                            style={{ width: '100%', justifyContent: 'center', padding: '11px 0', marginBottom: 10 }}
+                        >
+                            {applied ? 'Applied ✓' : 'Apply now'}
+                        </button>
+                        <Link
+                            to={`/tools/cover-letter?jobId=${job.id}`}
+                            className="btn-outline-full focus-ring"
+                            style={{ marginBottom: applied ? 10 : 0 }}
+                        >
+                            <FileText size={12} /> Draft a cover letter
+                        </Link>
+                        {applied && (
+                            <p style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', margin: '10px 0 0' }}>
+                                Track this in your <Link to="/dashboard" style={{ color: 'var(--green)', textDecoration: 'underline' }}>Dashboard</Link>
+                            </p>
+                        )}
                     </div>
-                    <p style={{ textAlign: 'center', fontSize: 12, color: 'var(--muted)', marginBottom: 20 }}>Match score</p>
-                    <button
-                        onClick={handleApply}
-                        disabled={applied}
-                        className={applied ? 'btn-outline-full focus-ring' : 'btn-save focus-ring'}
-                        style={{ width: '100%', justifyContent: 'center', padding: '11px 0', marginBottom: 10 }}
-                    >
-                        {applied ? 'Applied ✓' : 'Apply now'}
-                    </button>
-                    {applied && (
-                        <p style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', margin: '0 0 4px' }}>
-                            Track this in your <Link to="/dashboard" style={{ color: 'var(--green)', textDecoration: 'underline' }}>Dashboard</Link>
-                        </p>
-                    )}
+                    <SalaryInsights level={job.level} />
                 </div>
             </div>
 
@@ -1073,6 +1163,508 @@ function NotificationsPage() {
         <SubpageShell activeNav="notifications" title="Notification center" eyebrow="Notifications">
             <p style={{ color: 'var(--muted)', fontSize: 14, marginBottom: 24 }}>Click the bell to view and manage your latest updates.</p>
             <NotificationsBell />
+        </SubpageShell>
+    );
+}
+
+/* ============================================================================
+   RESUME BUILDER (/tools/resume-builder)
+   Data is stored via resumeStore.js (localStorage today — swap for a real
+   backend endpoint later; see comments in that file).
+============================================================================ */
+function ResumeBuilderPage() {
+    const [resume, setResume] = useState(getResume);
+    const [toast, setToast] = useState(null);
+    const [activeSection, setActiveSection] = useState('contact');
+    const toastTimer = useRef(null);
+
+    const fireToast = useCallback((msg) => {
+        clearTimeout(toastTimer.current);
+        setToast(msg);
+        toastTimer.current = setTimeout(() => setToast(null), 2200);
+    }, []);
+
+    const updateContact = (field, value) => {
+        setResume((r) => ({ ...r, contact: { ...r.contact, [field]: value } }));
+    };
+
+    const addExperience = () => {
+        setResume((r) => ({
+            ...r,
+            experience: [...r.experience, { id: newId(), title: '', company: '', dates: '', description: '' }],
+        }));
+    };
+    const updateExperience = (id, field, value) => {
+        setResume((r) => ({
+            ...r,
+            experience: r.experience.map((e) => (e.id === id ? { ...e, [field]: value } : e)),
+        }));
+    };
+    const removeExperience = (id) => {
+        setResume((r) => ({ ...r, experience: r.experience.filter((e) => e.id !== id) }));
+    };
+
+    const addEducation = () => {
+        setResume((r) => ({ ...r, education: [...r.education, { id: newId(), school: '', degree: '', dates: '' }] }));
+    };
+    const updateEducation = (id, field, value) => {
+        setResume((r) => ({
+            ...r,
+            education: r.education.map((e) => (e.id === id ? { ...e, [field]: value } : e)),
+        }));
+    };
+    const removeEducation = (id) => {
+        setResume((r) => ({ ...r, education: r.education.filter((e) => e.id !== id) }));
+    };
+
+    const [skillInput, setSkillInput] = useState('');
+    const addSkill = () => {
+        const s = skillInput.trim();
+        if (!s || resume.skills.includes(s)) return;
+        setResume((r) => ({ ...r, skills: [...r.skills, s] }));
+        setSkillInput('');
+    };
+    const removeSkill = (s) => {
+        setResume((r) => ({ ...r, skills: r.skills.filter((x) => x !== s) }));
+    };
+
+    const handleSave = () => {
+        saveResume(resume);
+        fireToast('Resume saved');
+    };
+
+    const handleDownload = () => {
+        saveResume(resume);
+        const lines = [];
+        lines.push(resume.contact.name || 'Your Name');
+        lines.push([resume.contact.email, resume.contact.phone, resume.contact.location].filter(Boolean).join(' \u00b7 '));
+        lines.push('');
+        if (resume.summary) { lines.push('SUMMARY'); lines.push(resume.summary); lines.push(''); }
+        if (resume.experience.length) {
+            lines.push('EXPERIENCE');
+            resume.experience.forEach((e) => {
+                lines.push(e.title + ' \u2014 ' + e.company + ' (' + e.dates + ')');
+                if (e.description) lines.push(e.description);
+                lines.push('');
+            });
+        }
+        if (resume.education.length) {
+            lines.push('EDUCATION');
+            resume.education.forEach((e) => { lines.push(e.degree + ' \u2014 ' + e.school + ' (' + e.dates + ')'); });
+            lines.push('');
+        }
+        if (resume.skills.length) { lines.push('SKILLS'); lines.push(resume.skills.join(', ')); }
+
+        const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = (resume.contact.name || 'resume').replace(/\s+/g, '_') + '.txt';
+        a.click();
+        URL.revokeObjectURL(url);
+        fireToast('Resume downloaded');
+    };
+
+    const SECTIONS = [
+        { id: 'contact', label: 'Contact', icon: User },
+        { id: 'summary', label: 'Summary', icon: FileText },
+        { id: 'experience', label: 'Experience', icon: Briefcase },
+        { id: 'education', label: 'Education', icon: GraduationCap },
+        { id: 'skills', label: 'Skills', icon: Award },
+    ];
+
+    const initials = (resume.contact.name || '').split(' ').filter(Boolean).map((n) => n[0]).slice(0, 2).join('').toUpperCase();
+
+    return (
+        <SubpageShell eyebrow="Job seeker tools" title="Resume builder">
+            <style>{`
+        .rb-layout { display: grid; grid-template-columns: 220px 1fr 340px; gap: 24px; align-items: start; }
+        @media (max-width: 1100px) { .rb-layout { grid-template-columns: 1fr; } }
+
+        .rb-nav { display: flex; flex-direction: column; gap: 4px; position: sticky; top: 24px; }
+        .rb-nav-item {
+          display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px;
+          font-size: 13px; font-weight: 500; color: var(--muted); background: transparent; border: none;
+          cursor: pointer; text-align: left; transition: background 150ms, color 150ms;
+        }
+        .rb-nav-item:hover { background: var(--surface); }
+        .rb-nav-item.active { background: var(--surface); color: var(--green); box-shadow: 0 1px 2px rgba(23,26,33,0.06); font-weight: 600; }
+
+        .rb-section-card { border-radius: 16px; border: 1px solid var(--border); background: var(--surface); padding: 24px; }
+        .rb-section-head { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+        .rb-section-icon { width: 32px; height: 32px; border-radius: 9px; background: var(--green-soft); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .rb-section-head h3 { font-size: 16px; margin: 0; }
+
+        .rb-entry { border: 1px solid var(--border-soft); border-radius: 12px; padding: 16px; margin-bottom: 12px; background: #FAFAF8; }
+        .rb-entry-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+        .rb-remove-btn {
+          font-size: 12px; color: var(--coral); background: none; border: none; cursor: pointer;
+          display: inline-flex; align-items: center; gap: 4px; padding: 2px 0;
+        }
+        .rb-add-btn {
+          display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600;
+          color: var(--green); background: var(--green-soft); border: none; border-radius: 8px;
+          padding: 7px 13px; cursor: pointer; transition: filter 150ms;
+        }
+        .rb-add-btn:hover { filter: brightness(0.96); }
+
+        .rb-skill-chip {
+          display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500;
+          background: var(--green-soft); color: var(--green); padding: 6px 11px; border-radius: 999px;
+        }
+
+        .rb-actions { display: flex; gap: 10px; margin-top: 20px; }
+
+        /* live preview */
+        .rb-preview { position: sticky; top: 24px; border-radius: 16px; background: #ffffff; border: 1px solid var(--border);
+          box-shadow: 0 12px 32px rgba(23,26,33,0.08); padding: 28px 26px; max-height: calc(100vh - 48px); overflow-y: auto; }
+        .rb-preview-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; padding-bottom: 16px; border-bottom: 2px solid var(--ink); }
+        .rb-preview-avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--green); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 15px; flex-shrink: 0; }
+        .rb-preview-name { font-size: 19px; font-weight: 600; margin: 0; color: var(--ink); }
+        .rb-preview-contact { font-size: 11px; color: var(--muted); margin: 3px 0 0; }
+        .rb-preview-section { margin-bottom: 18px; }
+        .rb-preview-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--green); margin: 0 0 8px; }
+        .rb-preview-summary { font-size: 12.5px; color: var(--ink); line-height: 1.6; margin: 0; }
+        .rb-preview-entry { margin-bottom: 12px; }
+        .rb-preview-entry-title { font-size: 13px; font-weight: 600; margin: 0; color: var(--ink); }
+        .rb-preview-entry-sub { font-size: 11.5px; color: var(--muted); margin: 1px 0 4px; }
+        .rb-preview-entry-desc { font-size: 12px; color: var(--ink); line-height: 1.5; margin: 0; }
+        .rb-preview-skills { display: flex; flex-wrap: wrap; gap: 6px; }
+        .rb-preview-skill { font-size: 11px; background: #F2F2F0; color: var(--ink); padding: 4px 9px; border-radius: 999px; }
+        .rb-preview-empty { font-size: 12px; color: var(--muted-soft); font-style: italic; }
+
+        /* summary section */
+        .rb-summary-prompts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+        .rb-prompt-chip {
+          display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 500;
+          color: var(--green); background: var(--green-soft); border: 1px dashed rgba(20,92,76,0.3);
+          border-radius: 999px; padding: 6px 12px; cursor: pointer; transition: background 150ms, transform 150ms;
+        }
+        .rb-prompt-chip:hover { background: rgba(20,92,76,0.14); transform: translateY(-1px); }
+
+        .rb-summary-box {
+          position: relative; border-radius: 12px; background: #FAFAF8; border: 1px solid var(--border-soft);
+          padding: 20px 20px 14px 44px;
+        }
+        .rb-summary-quote {
+          position: absolute; top: 8px; left: 16px; font-family: 'Fraunces', serif; font-size: 40px;
+          color: var(--green); opacity: 0.35; line-height: 1; user-select: none;
+        }
+        .rb-summary-textarea {
+          width: 100%; border: none; background: transparent; resize: none; font-size: 14.5px;
+          line-height: 1.65; color: var(--ink); font-family: 'Fraunces', serif; font-style: italic;
+          padding: 0; outline: none;
+        }
+        .rb-summary-textarea::placeholder { color: var(--muted-soft); opacity: 0.85; }
+        .rb-summary-meta {
+          display: flex; justify-content: flex-end; gap: 14px; margin-top: 8px;
+          font-size: 11px; color: var(--muted-soft); font-family: 'IBM Plex Mono', monospace;
+        }
+      `}</style>
+
+            <div className="rb-layout">
+                {/* ---- section nav ---- */}
+                <nav className="rb-nav">
+                    {SECTIONS.map((s) => {
+                        const Icon = s.icon;
+                        return (
+                            <button key={s.id} className={'rb-nav-item focus-ring' + (activeSection === s.id ? ' active' : '')} onClick={() => setActiveSection(s.id)}>
+                                <Icon size={15} /> {s.label}
+                            </button>
+                        );
+                    })}
+                </nav>
+
+                {/* ---- editable form ---- */}
+                <div>
+                    {activeSection === 'contact' && (
+                        <div className="rb-section-card">
+                            <div className="rb-section-head">
+                                <span className="rb-section-icon"><User size={16} color="#145C4C" /></span>
+                                <h3 className="font-display">Contact info</h3>
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                                <input value={resume.contact.name} onChange={(e) => updateContact('name', e.target.value)} placeholder="Full name" className="field-input focus-ring" style={{ marginBottom: 0 }} />
+                                <input value={resume.contact.email} onChange={(e) => updateContact('email', e.target.value)} placeholder="Email" className="field-input focus-ring" style={{ marginBottom: 0 }} />
+                                <input value={resume.contact.phone} onChange={(e) => updateContact('phone', e.target.value)} placeholder="Phone" className="field-input focus-ring" style={{ marginBottom: 0 }} />
+                                <input value={resume.contact.location} onChange={(e) => updateContact('location', e.target.value)} placeholder="Location" className="field-input focus-ring" style={{ marginBottom: 0 }} />
+                            </div>
+                        </div>
+                    )}
+
+                    {activeSection === 'summary' && (
+                        <div className="rb-section-card">
+                            <div className="rb-section-head">
+                                <span className="rb-section-icon"><FileText size={16} color="#145C4C" /></span>
+                                <h3 className="font-display">Summary</h3>
+                            </div>
+                            <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '-8px 0 14px' }}>
+                                A 2\u20133 sentence intro that sits at the top of your resume \u2014 make it count.
+                            </p>
+
+                            <div className="rb-summary-prompts">
+                                {SUMMARY_STARTERS.map((p) => (
+                                    <button
+                                        key={p}
+                                        onClick={() => setResume((r) => ({
+                                            ...r,
+                                            summary: r.summary ? r.summary.trimEnd() + ' ' + p : p,
+                                        }))}
+                                        className="rb-prompt-chip focus-ring"
+                                    >
+                                        <Sparkles size={11} /> {p}
+                                    </button>
+                                ))}
+                            </div>
+
+                            <div className="rb-summary-box">
+                                <span className="rb-summary-quote">\u201c</span>
+                                <textarea
+                                    value={resume.summary}
+                                    onChange={(e) => setResume((r) => ({ ...r, summary: e.target.value }))}
+                                    rows={6}
+                                    placeholder="Results-driven product designer with 5+ years of experience turning complex problems into simple, elegant interfaces\u2026"
+                                    className="rb-summary-textarea focus-ring"
+                                />
+                            </div>
+                            <div className="rb-summary-meta">
+                                <span>{resume.summary.trim() ? resume.summary.trim().split(/\s+/).length : 0} words</span>
+                                <span>{resume.summary.length} characters</span>
+                            </div>
+                        </div>
+                    )}
+
+                    {activeSection === 'experience' && (
+                        <div className="rb-section-card">
+                            <div className="rb-section-head" style={{ justifyContent: 'space-between' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                    <span className="rb-section-icon"><Briefcase size={16} color="#145C4C" /></span>
+                                    <h3 className="font-display">Experience</h3>
+                                </div>
+                                <button onClick={addExperience} className="rb-add-btn focus-ring"><Plus size={12} /> Add role</button>
+                            </div>
+                            {resume.experience.length === 0 && <p style={{ fontSize: 13, color: 'var(--muted)' }}>No experience added yet.</p>}
+                            {resume.experience.map((exp) => (
+                                <div key={exp.id} className="rb-entry">
+                                    <div className="rb-entry-row">
+                                        <input value={exp.title} onChange={(e) => updateExperience(exp.id, 'title', e.target.value)} placeholder="Job title" className="field-input focus-ring" style={{ marginBottom: 0 }} />
+                                        <input value={exp.company} onChange={(e) => updateExperience(exp.id, 'company', e.target.value)} placeholder="Company" className="field-input focus-ring" style={{ marginBottom: 0 }} />
+                                    </div>
+                                    <input value={exp.dates} onChange={(e) => updateExperience(exp.id, 'dates', e.target.value)} placeholder="Dates (e.g. 2022\u2013Present)" className="field-input focus-ring" style={{ marginBottom: 10 }} />
+                                    <textarea value={exp.description} onChange={(e) => updateExperience(exp.id, 'description', e.target.value)} placeholder="What did you do?" rows={2} className="field-input focus-ring" style={{ resize: 'none', marginBottom: 10 }} />
+                                    <button onClick={() => removeExperience(exp.id)} className="rb-remove-btn focus-ring"><Trash2 size={12} /> Remove</button>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    {activeSection === 'education' && (
+                        <div className="rb-section-card">
+                            <div className="rb-section-head" style={{ justifyContent: 'space-between' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                    <span className="rb-section-icon"><GraduationCap size={16} color="#145C4C" /></span>
+                                    <h3 className="font-display">Education</h3>
+                                </div>
+                                <button onClick={addEducation} className="rb-add-btn focus-ring"><Plus size={12} /> Add school</button>
+                            </div>
+                            {resume.education.length === 0 && <p style={{ fontSize: 13, color: 'var(--muted)' }}>No education added yet.</p>}
+                            {resume.education.map((edu) => (
+                                <div key={edu.id} className="rb-entry">
+                                    <div className="rb-entry-row">
+                                        <input value={edu.degree} onChange={(e) => updateEducation(edu.id, 'degree', e.target.value)} placeholder="Degree" className="field-input focus-ring" style={{ marginBottom: 0 }} />
+                                        <input value={edu.school} onChange={(e) => updateEducation(edu.id, 'school', e.target.value)} placeholder="School" className="field-input focus-ring" style={{ marginBottom: 0 }} />
+                                    </div>
+                                    <input value={edu.dates} onChange={(e) => updateEducation(edu.id, 'dates', e.target.value)} placeholder="Dates" className="field-input focus-ring" style={{ marginBottom: 10 }} />
+                                    <button onClick={() => removeEducation(edu.id)} className="rb-remove-btn focus-ring"><Trash2 size={12} /> Remove</button>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    {activeSection === 'skills' && (
+                        <div className="rb-section-card">
+                            <div className="rb-section-head">
+                                <span className="rb-section-icon"><Award size={16} color="#145C4C" /></span>
+                                <h3 className="font-display">Skills</h3>
+                            </div>
+                            <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+                                <input
+                                    value={skillInput}
+                                    onChange={(e) => setSkillInput(e.target.value)}
+                                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addSkill(); } }}
+                                    placeholder="Add a skill and press Enter"
+                                    className="field-input focus-ring"
+                                    style={{ marginBottom: 0 }}
+                                />
+                                <button onClick={addSkill} className="rb-add-btn focus-ring">Add</button>
+                            </div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                                {resume.skills.map((s) => (
+                                    <span key={s} className="rb-skill-chip">
+                                        {s}
+                                        <button onClick={() => removeSkill(s)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', color: 'inherit' }}>
+                                            <X size={11} />
+                                        </button>
+                                    </span>
+                                ))}
+                                {resume.skills.length === 0 && <p style={{ fontSize: 13, color: 'var(--muted)' }}>No skills added yet.</p>}
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="rb-actions">
+                        <button onClick={handleSave} className="btn-cancel focus-ring">Save</button>
+                        <button onClick={handleDownload} className="btn-save focus-ring" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            <Download size={13} /> Download as .txt
+                        </button>
+                    </div>
+                </div>
+
+                {/* ---- live preview ---- */}
+                <div className="rb-preview">
+                    <div className="rb-preview-head">
+                        <span className="rb-preview-avatar">{initials || <User size={18} />}</span>
+                        <div>
+                            <p className="rb-preview-name font-display">{resume.contact.name || 'Your Name'}</p>
+                            <p className="rb-preview-contact">
+                                {[resume.contact.email, resume.contact.phone, resume.contact.location].filter(Boolean).join(' \u00b7 ') || 'Add your contact info'}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="rb-preview-section">
+                        <p className="rb-preview-label">Summary</p>
+                        {resume.summary ? <p className="rb-preview-summary">{resume.summary}</p> : <p className="rb-preview-empty">No summary yet</p>}
+                    </div>
+
+                    <div className="rb-preview-section">
+                        <p className="rb-preview-label">Experience</p>
+                        {resume.experience.length === 0 && <p className="rb-preview-empty">No experience added</p>}
+                        {resume.experience.map((exp) => (
+                            <div key={exp.id} className="rb-preview-entry">
+                                <p className="rb-preview-entry-title">{exp.title || 'Job title'}</p>
+                                <p className="rb-preview-entry-sub">{exp.company || 'Company'}{exp.dates ? ' \u00b7 ' + exp.dates : ''}</p>
+                                {exp.description && <p className="rb-preview-entry-desc">{exp.description}</p>}
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="rb-preview-section">
+                        <p className="rb-preview-label">Education</p>
+                        {resume.education.length === 0 && <p className="rb-preview-empty">No education added</p>}
+                        {resume.education.map((edu) => (
+                            <div key={edu.id} className="rb-preview-entry">
+                                <p className="rb-preview-entry-title">{edu.degree || 'Degree'}</p>
+                                <p className="rb-preview-entry-sub">{edu.school || 'School'}{edu.dates ? ' \u00b7 ' + edu.dates : ''}</p>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="rb-preview-section" style={{ marginBottom: 0 }}>
+                        <p className="rb-preview-label">Skills</p>
+                        {resume.skills.length === 0 ? (
+                            <p className="rb-preview-empty">No skills added</p>
+                        ) : (
+                            <div className="rb-preview-skills">
+                                {resume.skills.map((s) => <span key={s} className="rb-preview-skill">{s}</span>)}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            <Toast toast={toast} />
+        </SubpageShell>
+    );
+}
+
+/* ============================================================================
+   COVER LETTER GENERATOR (/tools/cover-letter?jobId=...)
+   Generates a starting draft from resume data + the target job, fully
+   editable before copy/download.
+============================================================================ */
+function CoverLetterPage() {
+    const [searchJobId, setSearchJobId] = useState(() => new URLSearchParams(window.location.search).get('jobId'));
+    const [job, setJob] = useState(null);
+    const [letter, setLetter] = useState('');
+    const [toast, setToast] = useState(null);
+    const toastTimer = useRef(null);
+
+    const fireToast = useCallback((msg) => {
+        clearTimeout(toastTimer.current);
+        setToast(msg);
+        toastTimer.current = setTimeout(() => setToast(null), 2200);
+    }, []);
+
+    useEffect(() => {
+        if (searchJobId) {
+            api.getJob(searchJobId).then(setJob);
+        }
+    }, [searchJobId]);
+
+    useEffect(() => {
+        const resume = getResume();
+        const name = resume.contact.name || '[Your Name]';
+        const roleLine = job ? `the ${job.title} position at ${job.company}` : '[Job Title] at [Company]';
+        const skillsLine = resume.skills.length ? resume.skills.slice(0, 5).join(', ') : '[your key skills]';
+        const draft =
+            `Dear Hiring Manager,\n\n` +
+            `I'm writing to express my interest in ${roleLine}. ${resume.summary || 'With a background suited to this role, I believe I would be a strong fit for your team.'}\n\n` +
+            `My experience includes ${skillsLine}, and I'm excited about the opportunity to bring that to your team` + (job ? ` at ${job.company}` : '') + `.\n\n` +
+            `I'd welcome the chance to discuss how my background aligns with what you're looking for. Thank you for your time and consideration.\n\n` +
+            `Sincerely,\n${name}`;
+        setLetter(draft);
+    }, [job]);
+
+    const handleCopy = async () => {
+        try {
+            await navigator.clipboard.writeText(letter);
+            fireToast('Copied to clipboard');
+        } catch {
+            fireToast('Could not copy — select the text manually');
+        }
+    };
+
+    const handleDownload = () => {
+        const blob = new Blob([letter], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'cover_letter.txt';
+        a.click();
+        URL.revokeObjectURL(url);
+        fireToast('Cover letter downloaded');
+    };
+
+    return (
+        <SubpageShell eyebrow="Job seeker tools" title="Cover letter generator">
+            <div style={{ maxWidth: 680 }}>
+                {job && (
+                    <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 16 }}>
+                        Drafting for <strong style={{ color: 'var(--ink)' }}>{job.title}</strong> at <strong style={{ color: 'var(--ink)' }}>{job.company}</strong>.{' '}
+                        <Link to={`/jobs/${job.id}`} style={{ color: 'var(--green)', textDecoration: 'underline' }}>View job</Link>
+                    </p>
+                )}
+                <p style={{ fontSize: 12, color: 'var(--muted-soft)', marginBottom: 12 }}>
+                    This draft pulls from your <Link to="/tools/resume-builder" style={{ color: 'var(--green)' }}>Resume builder</Link> data — edit freely below.
+                </p>
+                <textarea
+                    value={letter}
+                    onChange={(e) => setLetter(e.target.value)}
+                    rows={16}
+                    className="field-input focus-ring"
+                    style={{ resize: 'vertical', fontFamily: "'IBM Plex Mono', monospace", fontSize: 13, lineHeight: 1.6 }}
+                />
+                <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
+                    <button onClick={handleCopy} className="btn-cancel focus-ring" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <Copy size={13} /> Copy
+                    </button>
+                    <button onClick={handleDownload} className="btn-save focus-ring" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <Download size={13} /> Download as .txt
+                    </button>
+                </div>
+            </div>
+            <Toast toast={toast} />
         </SubpageShell>
     );
 }
@@ -1160,14 +1752,20 @@ function SubpageShell({ eyebrow, title, children, contained }) {
         .footer-text { max-width: 1152px; margin: 0 auto; padding: 28px 24px; font-size: 12px; color: var(--bg-muted); }
       `}</style>
 
-                <main className={`subpage-main ${contained ? 'contained' : ''}`}>
+                <motion.main
+                    className={`subpage-main ${contained ? 'contained' : ''}`}
+                    variants={pageVariants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                >
                     <Link to="/" className="back-link focus-ring">← Back to home</Link>
                     <div className="subpage-head">
                         <p className="eyebrow font-mono">{eyebrow}</p>
                         <h1 className="font-display">{title}</h1>
                     </div>
                     {children}
-                </main>
+                </motion.main>
 
                 <footer className="footer">
                     <p className="footer-text">© 2026 JobMatch Copilot. Built for modern recruiting teams.</p>
@@ -1219,6 +1817,8 @@ function App() {
             <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/categories" element={<CategoriesPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/tools/resume-builder" element={<ResumeBuilderPage />} />
+            <Route path="/tools/cover-letter" element={<CoverLetterPage />} />
             <Route path="*" element={<NotFoundPage />} />
         </Routes>
     );
