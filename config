@@ -1,0 +1,13 @@
+[core]
+	repositoryformatversion = 0
+	filemode = false
+	bare = false
+	logallrefupdates = true
+	symlinks = false
+	ignorecase = true
+[remote "origin"]
+	url = git@github.com:M-chang19/Jobmatch-Copilot.git
+	fetch = +refs/heads/*:refs/remotes/origin/*
+[user]
+	name = changbtw19@gmail.com
+	email = your@email.com
