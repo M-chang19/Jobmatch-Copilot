@@ -1,13 +1,17 @@
 :root {
     --bg: #060b16;
-    --surface: #0f172c;
-    --surface-2: #111d34;
-    --text: #f7f9fe;
-    --muted: #8da1b8;
+    --surface: rgba(255, 255, 255, 0.06);
+    --surface-strong: rgba(255, 255, 255, 0.12);
+    --surface-soft: rgba(255, 255, 255, 0.04);
+    --text: #eef4ff;
+    --muted: #91a7c5;
+    --muted-strong: #6c84a0;
     --primary: #5b7cff;
     --primary-2: #4de2ff;
-    --accent: #8e7cff;
+    --accent: #66ffcb;
+    --danger: #ff7f7f;
     --border: rgba(255, 255, 255, 0.12);
+    --shadow: 0 32px 120px rgba(0, 0, 0, 0.28);
 }
 
 * {
@@ -20,14 +24,17 @@ html {
 
 body {
     margin: 0;
+    min-height: 100vh;
     font-family: 'Inter', sans-serif;
-    background: linear-gradient(135deg, #050913 0%, var(--bg) 100%);
+    background: radial-gradient(circle at top left, rgba(79, 219, 255, 0.12), transparent 22%),
+        linear-gradient(180deg, #07101f 0%, #050914 45%, #081423 100%);
     color: var(--text);
     line-height: 1.6;
 }
 
 img {
     max-width: 100%;
+    display: block;
 }
 
 a {
@@ -35,8 +42,23 @@ a {
     text-decoration: none;
 }
 
+button,
+input,
+textarea,
+select {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+::selection {
+    background: rgba(79, 219, 255, 0.16);
+}
+
 .container {
-    width: min(1120px, calc(100% - 2rem));
+    width: min(1160px, calc(100% - 2rem));
     margin: 0 auto;
 }
 
@@ -531,4 +553,23 @@ select {
     .btn-signup-outline:hover {
         background: rgba(255, 255, 255, 0.08);
     }
+}
+
+/* Layout adjustments for fixed sidebar */
+.sb-root+.jmc,
+.sb-root+.main {
+    margin-left: 240px;
+}
+
+@media (max-width: 850px) {
+
+    .sb-root+.jmc,
+    .sb-root+.main {
+        margin-left: 72px;
+    }
+}
+
+/* Ensure main content won't be obscured when sidebar is fixed */
+body {
+    min-width: 0;
 }

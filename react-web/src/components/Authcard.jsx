@@ -24,7 +24,7 @@ export default function AuthCard({ defaultMode = 'login', onSuccess }) {
                     <p style={styles.panelCopy}>
                         {mode === 'login'
                             ? 'Pick up where you left off. Your saved roles and applications are waiting.'
-                            : 'Tell us who you are, and we\u2019ll start narrowing the field to roles worth your time.'}
+                            : 'Tell us who you are, and we start narrowing the field to roles worth your time.'}
                     </p>
                 </div>
             </div>
