@@ -3,9 +3,9 @@ import { Link, useParams } from 'react-router-dom';
 import { MapPin, Briefcase, DollarSign, Flag } from 'lucide-react';
 import SubpageShell from './SubpageShell.jsx';
 import { api, MatchDial, Toast, VerifiedBadge, ReportListingModal, CompanyReviews, SalaryInsights } from './SharedUI.jsx';
-import { addRecentlyViewed } from '../recentlyViewedStore.js';
-import { addApplication, hasApplied } from '../applicationsStore.js';
-import { getCompanyVerification } from '../trustSafetyApi.js';
+import { addRecentlyViewed } from '../stores/recentlyViewedStore.js';
+import { addApplication, hasApplied } from '../stores/applicationsStore.js';
+import { getCompanyVerification } from '../apiClient.js';
 
 export default function JobDetailPage() {
     const { id } = useParams();

@@ -2,7 +2,7 @@ import React, { useState, useRef, useCallback } from 'react';
 import { Download, FileText, Briefcase, GraduationCap, Award, User, Plus, Trash2, X, Sparkles } from 'lucide-react';
 import SubpageShell from './SubpageShell.jsx';
 import { Toast } from './SharedUI.jsx';
-import { getResume, saveResume, newId } from '../resumeStore.js';
+import { getResume, saveResume, newId } from '../stores/resumeStore.js';
 
 const INITIAL_RESUME = getResume();
 const SUMMARY_STARTERS = [

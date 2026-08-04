@@ -3,8 +3,8 @@ import { motion } from 'framer-motion';
 import { Search, Briefcase, DollarSign } from 'lucide-react';
 import SubpageShell from './SubpageShell.jsx';
 import { api, MatchDial, Toast, MockJobModal, VerifiedBadge, cardVariants, stagger } from './SharedUI.jsx';
-import { addApplication } from '../applicationsStore.js';
-import { saveJobAlert } from '../jobAlertsStore.js';
+import { addApplication } from '../stores/applicationsStore.js';
+import { saveJobAlert } from '../stores/jobAlertsStore.js';
 
 export default function JobsPage() {
     const [jobs, setJobs] = useState([]);

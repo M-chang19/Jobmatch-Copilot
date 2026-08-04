@@ -5,7 +5,7 @@ import {
     Sparkles, FileText, Zap, ArrowRight, Mail, Send, X, Briefcase,
     MapPin, DollarSign, CheckCircle2, ShieldCheck, Flag, Star, TrendingUp
 } from 'lucide-react';
-import { reportListing, getCompanyReviews, submitCompanyReview } from '../trustSafetyApi.js';
+import { reportListing, getCompanyReviews, submitCompanyReview } from '../apiClient.js';
 
 const MOCK_JOBS = [
     {

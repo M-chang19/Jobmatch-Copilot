@@ -11,10 +11,10 @@ import {
 
 import { Link, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/Sidebar.jsx';
-import { AuthContext } from '../AuthContext.jsx';
-import { getApplications, updateApplicationStatus, removeApplication, APPLICATION_STATUSES } from '../applicationsStore.js';
-import { getRecentlyViewed } from '../recentlyViewedStore.js';
-import { getJobAlerts, removeJobAlert } from '../jobAlertsStore.js';
+import { AuthContext } from '../context/AuthContext.jsx';
+import { getApplications, updateApplicationStatus, removeApplication, APPLICATION_STATUSES } from '../stores/applicationsStore.js';
+import { getRecentlyViewed } from '../stores/recentlyViewedStore.js';
+import { getJobAlerts, removeJobAlert } from '../stores/jobAlertsStore.js';
 
 
 function useCountUp(target) {

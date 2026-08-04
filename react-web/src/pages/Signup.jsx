@@ -1,8 +1,8 @@
 import React, { useState, useContext } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { CheckCircle2, ArrowRight, Plane } from 'lucide-react';
-import { api } from '../api';
-import { AuthContext } from '../AuthContext';
+import { api } from '../apiClient';
+import { AuthContext } from '../context/AuthContext';
 
 export function Signup() {
     const [name, setName] = useState('');
@@ -57,11 +57,11 @@ export function Signup() {
         @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
 
         .jmc-auth {
-          --bg:#0B0B0C; --surface:#FFFFFF; --border:rgba(255,255,255,0.14);
-          --green-bright:#43C39B; --green-soft:rgba(67,195,155,0.15);
-          --ink:#171A21; --muted:#6B7280; --muted-soft:#9AA0AC;
-          --bg-ink:#F2F2F0; --bg-muted:#9CA3AF; --coral:#BD5140; --coral-soft:rgba(189,81,64,0.12);
-          min-height: 100vh; width: 100%; background: var(--bg);
+          --bg:#060b16; --surface: rgba(255,255,255,0.06); --border: rgba(255,255,255,0.12);
+          --primary:#5b7cff; --primary-2:#4de2ff;
+          --text:#eef4ff; --muted:#91a7c5; --muted-soft:#6c84a0;
+          --danger:#ff7f7f; --danger-soft:rgba(255,127,127,0.16);
+          min-height: 100vh; width: 100%; background: radial-gradient(circle at top left, rgba(79,219,255,0.12), transparent 22%), linear-gradient(180deg, #07101f 0%, #050914 45%, #081423 100%);
           display: flex; align-items: center; justify-content: center;
           font-family: 'Inter', sans-serif; padding: 40px 20px; box-sizing: border-box;
         }
@@ -74,52 +74,53 @@ export function Signup() {
 
         .auth-card {
           width: 100%; max-width: 400px; border-radius: 18px;
-          background: var(--surface); border: 1px solid rgba(23,26,33,0.08);
+          background: var(--surface); border: 1px solid var(--border);
           box-shadow: 0 24px 60px rgba(0,0,0,0.35); padding: 36px 32px;
         }
         .auth-brand {
           display: flex; align-items: center; gap: 8px; margin-bottom: 22px;
-          font-size: 13px; font-weight: 600; color: var(--ink);
+          font-size: 13px; font-weight: 600; color: var(--text);
         }
         .auth-brand-icon {
           display: flex; align-items: center; justify-content: center;
           width: 26px; height: 26px; border-radius: 6px;
-          background: var(--green-bright); color: #0B0B0C; flex-shrink: 0;
+          background: var(--primary-2); color: #050914; flex-shrink: 0;
         }
-        .auth-eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: 0.18em; color: var(--green-bright); margin: 0 0 10px; }
-        .auth-card h1 { font-size: 26px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.01em; color: var(--ink); }
+        .auth-eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: 0.18em; color: var(--primary); margin: 0 0 10px; }
+        .auth-card h1 { font-size: 26px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.01em; color: var(--text); }
         .auth-subtitle { font-size: 13.5px; color: var(--muted); margin: 0 0 26px; }
 
         .auth-form { display: flex; flex-direction: column; gap: 14px; }
         .form-group { display: flex; flex-direction: column; gap: 6px; }
-        .form-group label { font-size: 12.5px; font-weight: 600; color: var(--ink); }
+        .form-group label { font-size: 12.5px; font-weight: 600; color: var(--text); }
         .form-group input {
           width: 100%; padding: 11px 13px; border-radius: 9px;
-          border: 1px solid rgba(23,26,33,0.14); font-size: 14px;
-          background: #FAFAF9; color: var(--ink); outline: none;
-          transition: border-color 150ms;
+          border: 1px solid rgba(255,255,255,0.14); font-size: 14px;
+          background: rgba(255,255,255,0.05); color: var(--text); outline: none;
+          transition: border-color 150ms, background 150ms;
         }
-        .form-group input:focus { border-color: var(--green-bright); }
+        .form-group input::placeholder { color: rgba(255,255,255,0.65); }
+        .form-group input:focus { border-color: var(--primary); background: rgba(255,255,255,0.08); }
 
         .req-list { display: flex; flex-direction: column; gap: 4px; margin-top: -4px; }
         .req-row { display: flex; align-items: center; gap: 6px; font-size: 12px; font-family: 'IBM Plex Mono', monospace; }
 
         .error {
-          font-size: 12.5px; color: var(--coral); background: var(--coral-soft);
+          font-size: 12.5px; color: var(--danger); background: var(--danger-soft);
           padding: 9px 12px; border-radius: 8px; margin: 0;
         }
 
         .btn-primary {
           display: flex; align-items: center; justify-content: center; gap: 6px;
           border-radius: 999px; border: none; padding: 13px 18px;
-          font-size: 14px; font-weight: 600; background: var(--green-bright);
-          color: #0B0B0C; margin-top: 4px; transition: transform 150ms;
+          font-size: 14px; font-weight: 600; background: linear-gradient(135deg, var(--primary), var(--primary-2));
+          color: #ffffff; margin-top: 4px; transition: transform 150ms;
         }
         .btn-primary:hover { transform: translateY(-1px); }
         .btn-primary:disabled { opacity: 0.7; cursor: default; transform: none; }
 
         .auth-footer { text-align: center; font-size: 13px; color: var(--muted); margin: 22px 0 0; }
-        .auth-footer a { color: var(--green-bright); font-weight: 600; }
+        .auth-footer a { color: var(--primary-2); font-weight: 600; }
         .auth-footer a:hover { text-decoration: underline; }
       `}</style>
 
@@ -130,7 +131,7 @@ export function Signup() {
                 </div>
 
                 <p className="auth-eyebrow font-mono">Create account</p>
-                <h1 className="font-display">Join JobMatch Copilot</h1>
+                <h1 className="font-display">Create your account</h1>
                 <p className="auth-subtitle">Start discovering your next opportunity.</p>
 
                 <form onSubmit={handleSubmit} className="auth-form">
@@ -147,7 +148,7 @@ export function Signup() {
                     </div>
 
                     <div className="form-group">
-                        <label htmlFor="email">Email</label>
+                        <label htmlFor="email">Email address</label>
                         <input
                             id="email"
                             type="email"

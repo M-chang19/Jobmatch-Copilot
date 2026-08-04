@@ -1,7 +1,7 @@
 import React, { useContext } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Plane, Home as HomeIcon, Briefcase, LayoutGrid, Bell, User, LogOut, Wrench } from 'lucide-react';
-import { AuthContext } from '../AuthContext.jsx';
+import { AuthContext } from '../context/AuthContext.jsx';
 
 const NAV_ITEMS = [
     { to: '/', label: 'Home', icon: HomeIcon, match: (p) => p === '/' },

@@ -4,7 +4,7 @@ import { Copy, Download } from 'lucide-react';
 import SubpageShell from './SubpageShell.jsx';
 import { Toast } from './SharedUI.jsx';
 import { api } from './SharedUI.jsx';
-import { getResume } from '../resumeStore.js';
+import { getResume } from '../stores/resumeStore.js';
 
 export default function CoverLetterPage() {
     const [job, setJob] = useState(null);

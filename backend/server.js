@@ -6,7 +6,7 @@ import authRoutes from './routes/auth.js';
 import jobRoutes from './routes/jobs.js';
 import applicationRoutes from './routes/applications.js';
 import notificationRoutes from './routes/notifications.js';
-import jobAlertRoutes from './routes/jobAlerts.js';
+import jobAlertRoutes from './routes/job-alerts.js';
 import companyRoutes from './routes/companies.js';
 import chatbotRoutes from './routes/chatbot.js';
 

@@ -3,8 +3,8 @@ import { motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Mail, Send, Briefcase, DollarSign } from 'lucide-react';
 import Sidebar from '../components/Sidebar.jsx';
-import { AuthContext } from '../AuthContext.jsx';
-import { addApplication } from '../applicationsStore.js';
+import { AuthContext } from '../context/AuthContext.jsx';
+import { addApplication } from '../stores/applicationsStore.js';
 import { api, MatchDial, Toast, MockFeatureModal, MockJobModal, pageVariants, cardVariants, fadeUp, stagger, features, steps } from './SharedUI.jsx';
 
 export default function HomePage() {

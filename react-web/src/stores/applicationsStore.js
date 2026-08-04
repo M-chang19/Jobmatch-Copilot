@@ -2,7 +2,7 @@
 // routes instead of localStorage. All functions are async now, so callers
 // need `await` (they've been updated in App.jsx and Dashboard.jsx already).
 
-import { api } from './apiClient.js';
+import { api } from '../apiClient.js';
 
 export const APPLICATION_STATUSES = ['Applied', 'Interviewing', 'Offer', 'Rejected'];
 
