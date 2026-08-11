@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
+import { Sparkles, MessageCircle, Minus, X, Send, ArrowDown } from 'lucide-react';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 import './ChatbotWidget.css';
 
 const DEFAULT_MESSAGES = [
@@ -14,6 +16,15 @@ const SUGGESTIONS = [
     'What features does JobMatch Copilot offer?',
     'How do I track my applications?',
 ];
+
+// Gemini API keys start with "AIza" and are ~39 chars. Match loosely
+// but specifically enough to avoid false positives on normal messages.
+const GEMINI_KEY_PATTERN = /^AIza[0-9A-Za-z_-]{30,}$/;
+
+function maskKey(key) {
+    if (key.length <= 10) return '••••••••';
+    return `${key.slice(0, 4)}••••••••${key.slice(-4)}`;
+}
 
 function getBotReply(message, user) {
     const text = message.toLowerCase();
@@ -56,7 +67,12 @@ export default function ChatbotWidget() {
     const [input, setInput] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [isTyping, setIsTyping] = useState(false);
+    const [isAtBottom, setIsAtBottom] = useState(true);
+    const [apiKey, setApiKey] = useState(() => {
+        return localStorage.getItem('jobmatch-gemini-key') || import.meta.env.VITE_GEMINI_API_KEY || '';
+    });
     const messagesRef = useRef(null);
+    const bottomRef = useRef(null);
     const inputRef = useRef(null);
 
     useEffect(() => {
@@ -77,12 +93,26 @@ export default function ChatbotWidget() {
         localStorage.setItem('jobmatch-chatbot-messages', JSON.stringify(messages));
     }, [messages]);
 
+    const scrollToBottom = (behavior = 'auto') => {
+        if (!bottomRef.current) return;
+        bottomRef.current.scrollIntoView({ behavior, block: 'nearest' });
+    };
+
+    const handleScroll = () => {
+        const el = messagesRef.current;
+        if (!el) return;
+
+        const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 80;
+        setIsAtBottom(atBottom);
+    };
+
     useEffect(() => {
-        // auto-scroll to bottom when messages change
-        if (messagesRef.current) {
-            messagesRef.current.scrollTop = messagesRef.current.scrollHeight;
+        if (!messagesRef.current) return;
+
+        if (isAtBottom) {
+            scrollToBottom('smooth');
         }
-    }, [messages, isOpen]);
+    }, [messages, isTyping]);
 
     useEffect(() => {
         if (isOpen && inputRef.current) inputRef.current.focus();
@@ -92,26 +122,84 @@ export default function ChatbotWidget() {
         const trimmed = text.trim();
         if (!trimmed || isLoading) return;
 
+        setInput('');
+
+        // Handle an API key paste BEFORE it ever touches chat state.
+        // Previously the raw key was pushed into `messages` (and therefore
+        // persisted to localStorage in plain text) before this check ran.
+        // Redact it here instead so the real key never lands in the
+        // visible transcript or in storage.
+        if (GEMINI_KEY_PATTERN.test(trimmed)) {
+            localStorage.setItem('jobmatch-gemini-key', trimmed);
+            setApiKey(trimmed);
+            setMessages((prev) => [
+                ...prev,
+                { role: 'user', content: `Gemini API key: ${maskKey(trimmed)}` },
+                {
+                    role: 'bot',
+                    content:
+                        'Got it — key saved locally for this browser and AI mode is unlocked. Heads up: this key is used directly from the browser, so anyone with access to this device or its dev tools could read it. For anything beyond local testing, route Gemini calls through a backend instead of storing the key client-side.',
+                },
+            ]);
+            return;
+        }
+
         const userMessage = { role: 'user', content: trimmed };
         setMessages((prev) => [...prev, userMessage]);
-        setInput('');
         setIsLoading(true);
         setIsTyping(true);
 
         try {
-            const response = await fetch('http://localhost:5000/api/chatbot/message', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message: trimmed }),
+            if (!apiKey) {
+                // Check local rules first
+                const localReply = getBotReply(trimmed, true);
+                if (localReply !== 'I can help with resumes, job search strategy, applications, and platform features. What would you like to explore?') {
+                    setMessages((prev) => [...prev, { role: 'bot', content: localReply }]);
+                } else {
+                    setMessages((prev) => [
+                        ...prev,
+                        { role: 'bot', content: "To answer that in detail, I need to use my full AI capabilities! Please paste your Google Gemini API key here, or ask me about our standard platform features." }
+                    ]);
+                }
+                setIsLoading(false);
+                setIsTyping(false);
+                return;
+            }
+
+            const genAI = new GoogleGenerativeAI(apiKey);
+            const model = genAI.getGenerativeModel({
+                model: 'gemini-1.5-flash',
+                systemInstruction: "You are the JobMatch Copilot AI assistant. You help users with career advice, resumes, job applications, and platform features. Be concise, helpful, and professional but friendly."
             });
 
-            const data = await response.json();
-            const botReply = data.reply || getBotReply(trimmed, true);
-            setMessages((prev) => [...prev, { role: 'bot', content: botReply }]);
+            // Convert messages for Gemini
+            let validHistory = [];
+            let lastRole = null;
+            messages.forEach(m => {
+                const role = m.role === 'bot' ? 'model' : 'user';
+                if (role !== lastRole) {
+                    validHistory.push({ role, parts: [{ text: m.content }] });
+                    lastRole = role;
+                } else if (validHistory.length > 0) {
+                    validHistory[validHistory.length - 1].parts[0].text += '\n' + m.content;
+                }
+            });
+            // Ensure first message is user
+            if (validHistory.length > 0 && validHistory[0].role === 'model') {
+                validHistory.shift();
+            }
+
+            const chat = model.startChat({ history: validHistory });
+
+            const result = await chat.sendMessage(trimmed);
+            const responseText = result.response.text();
+
+            setMessages((prev) => [...prev, { role: 'bot', content: responseText }]);
         } catch (error) {
+            console.error(error);
             setMessages((prev) => [
                 ...prev,
-                { role: 'bot', content: 'The assistant is temporarily unavailable. Please try again in a moment.' },
+                { role: 'bot', content: 'Oops! Something went wrong communicating with the AI. Please check your API key or try again later.' },
             ]);
         } finally {
             setIsLoading(false);
@@ -121,44 +209,78 @@ export default function ChatbotWidget() {
 
     const quickSuggestions = useMemo(() => SUGGESTIONS, []);
 
+    const openFromMinimized = () => {
+        setIsOpen(true);
+        setIsMinimized(false);
+    };
+
     return (
         <div className="chatbot-widget">
             {isOpen ? (
                 <div className="chatbot-panel">
                     <div className="chatbot-header">
                         <div className="chatbot-header-left">
-                            <div className="chatbot-badge">🤖</div>
+                            <div className="chatbot-badge">
+                                <Sparkles size={16} />
+                            </div>
                             <div>
-                                <div className="chatbot-title">Chatbot AI</div>
-                                <div className="chatbot-subtitle">Quick tips for jobs, resumes, and applications</div>
+                                <div className="chatbot-title">Copilot Assistant</div>
+                                <div className="chatbot-subtitle">Tips for jobs, resumes &amp; applications</div>
                             </div>
                         </div>
-                        <button
-                            className="chatbot-close"
-                            onClick={() => {
-                                setIsOpen(false);
-                                setIsMinimized(true);
-                            }}
-                            aria-label="Minimize assistant"
-                        >
-                            ×
-                        </button>
+                        <div className="chatbot-header-actions">
+                            <button
+                                className="chatbot-icon-btn"
+                                onClick={() => {
+                                    setIsOpen(false);
+                                    setIsMinimized(true);
+                                }}
+                                aria-label="Minimize assistant"
+                                type="button"
+                            >
+                                <Minus size={15} />
+                            </button>
+                            <button
+                                className="chatbot-icon-btn"
+                                onClick={() => {
+                                    setIsOpen(false);
+                                    setIsMinimized(false);
+                                }}
+                                aria-label="Close assistant"
+                                type="button"
+                            >
+                                <X size={15} />
+                            </button>
+                        </div>
                     </div>
 
-                    <div className="chatbot-messages" ref={messagesRef} role="log" aria-live="polite">
+                    <div className="chatbot-messages" ref={messagesRef} onScroll={handleScroll} role="log" aria-live="polite">
                         {messages.map((message, index) => (
-                            <div key={`${message.role}-${index}`} className={`message ${message.role}`}>
-                                {message.content}
+                            <div key={`${message.role}-${index}`} className={`message-row ${message.role}`}>
+                                {message.role === 'bot' && <div className="msg-avatar"><Sparkles size={12} /></div>}
+                                <div className={`message ${message.role}`}>
+                                    {message.content}
+                                </div>
                             </div>
                         ))}
                         {isTyping && (
-                            <div className="message bot typing">
-                                <span className="dot" />
-                                <span className="dot" />
-                                <span className="dot" />
+                            <div className="message-row bot">
+                                <div className="msg-avatar"><Sparkles size={12} /></div>
+                                <div className="message bot typing">
+                                    <span className="dot" />
+                                    <span className="dot" />
+                                    <span className="dot" />
+                                </div>
                             </div>
                         )}
+                        <div ref={bottomRef} />
                     </div>
+
+                    {!isAtBottom && (
+                        <button className="chatbot-scroll-button" type="button" onClick={() => scrollToBottom('smooth')}>
+                            <ArrowDown size={12} /> Jump to latest
+                        </button>
+                    )}
 
                     <div className="chatbot-suggestions">
                         {quickSuggestions.map((suggestion) => (
@@ -182,27 +304,41 @@ export default function ChatbotWidget() {
                             onChange={(event) => setInput(event.target.value)}
                             placeholder="Ask the assistant..."
                         />
-                        <button className="chatbot-send" disabled={isLoading} type="submit">
-                            Send
+                        <button className="chatbot-send" disabled={isLoading || !input.trim()} type="submit" aria-label="Send message">
+                            <Send size={15} />
                         </button>
                     </form>
                 </div>
             ) : isMinimized ? (
-                <div
-                    className="chatbot-minimized"
-                    onClick={() => {
-                        setIsOpen(true);
-                        setIsMinimized(false);
-                    }}
-                    role="button"
-                    tabIndex={0}
-                >
-                    <div className="chatbot-minimized-icon">💬</div>
-                    <div className="chatbot-minimized-label">Chatbot AI</div>
+                <div className="chatbot-minimized-wrapper">
+                    <div
+                        className="chatbot-minimized"
+                        onClick={openFromMinimized}
+                        onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault();
+                                openFromMinimized();
+                            }
+                        }}
+                        role="button"
+                        tabIndex={0}
+                    >
+                        <div className="chatbot-minimized-icon"><MessageCircle size={16} /></div>
+                        <div className="chatbot-minimized-label">Copilot Assistant</div>
+                    </div>
+                    <button
+                        className="chatbot-minimized-close"
+                        type="button"
+                        onClick={() => setIsMinimized(false)}
+                        aria-label="Close assistant"
+                    >
+                        <X size={13} />
+                    </button>
                 </div>
             ) : (
                 <button className="chatbot-toggle" onClick={() => setIsOpen(true)} aria-label="Open assistant">
-                    ✨
+                    <span className="chatbot-toggle-ring" />
+                    <Sparkles size={20} />
                 </button>
             )}
         </div>
